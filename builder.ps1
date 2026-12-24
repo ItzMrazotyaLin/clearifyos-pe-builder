@@ -4,9 +4,13 @@
 
 #Requires -RunAsAdministrator
 
+$DeploymentTools = "C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools"
+$oscdimgPath = Join-Path -Path $DeploymentTools -ChildPath "amd64\Oscdimg\oscdimg.exe"
+$bootbinsPath = Join-Path -Path $DeploymentTools -ChildPath "amd64\Oscdimg"
+
 Clear-Host
 Write-Host "ClearifyOS WinPE Builder" 
-Write-Host "ver 0.1 build 3" -ForegroundColor DarkGray
+Write-Host "ver 0.1 build 4" -ForegroundColor DarkGray
 
 if (-not (Test-Path -Path $IsoPath -PathType Leaf)) {
     Write-Host "Файл образа $IsoPath не найден" -ForegroundColor Red
@@ -16,15 +20,17 @@ if (-not (Test-Path -Path $IsoPath -PathType Leaf)) {
 
 Write-Host "Выбранный образ: $IsoPath" -ForegroundColor DarkGray
 Write-Host ""
-Write-Host "Проверка зависимостей" -ForegroundColor White
+Write-Host "Проверка зависимостей Windows ADK" -ForegroundColor White
+Write-Host "Проверка oscdimg.."
+
 
 if (-not (Get-Command "oscdimg" -ErrorAction SilentlyContinue)) {
     Write-Host "oscdimg не найден в PATH" -ForegroundColor DarkGray
-    if (Test-Path -Path "C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe") {
-       Write-Host "oscdimg наден в C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg" -ForegroundColor Green
-       $oscdimg = "C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe"
+    if (Test-Path -Path "$oscdimgPath") {
+       Write-Host "oscdimg найден в $oscdimgPath" -ForegroundColor Green
+       $oscdimg = $oscdimgPath
     } else {
-        Write-Host "oscdimg не найден. Пожалуйста, установите пакет Windows ADK."
+        Write-Host "oscdimg не найден. Работа скрипта остановлена"
         exit 1
     }
 } else {
@@ -32,13 +38,33 @@ if (-not (Get-Command "oscdimg" -ErrorAction SilentlyContinue)) {
     $oscdimg = (Get-Command "oscdimg" -ErrorAction SilentlyContinue).Source
 }
 
+Write-Host "Проверка bootbins.."
+$bootbinsFiles = @(
+    "efisys.bin"
+    "efisys_EX.bin"
+    "efisys_noprompt.bin"
+    "efisys_noprompt_EX.bin"
+    "etfsboot.com"
+)
+
+foreach ($bootbin in $bootbinsFiles) {
+    $BinPath = Join-Path -Path $bootbinsPath -ChildPath $bootbin
+    
+    if (Test-Path -Path $BinPath) {
+        Write-Host "$bootbin найден в $BinPath" -ForegroundColor Green
+    } else {
+        Write-Host "$bootbin не найден. Работа скрипта остановлена" -ForegroundColor Red
+        exit 1
+    }
+}
+
 Write-Host ""
 Write-Host "Монитрование образа и поиск boot.wim" -ForegroundColor White
 
 $FullIsoPath = (Resolve-Path -Path $IsoPath).Path
 $MountResult = Mount-DiskImage -ImagePath $FullIsoPath -PassThru -ErrorAction SilentlyContinue
-$DriveLetter = ($MountResult | Get-Volume).DriveLetter
 Start-Sleep -Seconds 3
+$DriveLetter = ($MountResult | Get-Volume).DriveLetter
 
 if (-not $DriveLetter) {
     Write-Host "Ошибка: не удалось получить букву диска для смонтированного ISO!" -ForegroundColor Red
@@ -54,11 +80,15 @@ $BootWimPath = Join-Path -Path $IsoRoot -ChildPath "sources\boot.wim"
 
 if (-not (Test-Path -Path $BootWimPath)) {
     Write-Host "Файл boot.wim не найден в $BootWimPath. Образ будет размонтирован." -ForegroundColor Red
-    Dismount-DiskImage -ImagePath $IsoPath -ErrorAction SilentlyContinue
+    Dismount-DiskImage -ImagePath $FullIsoPath -ErrorAction SilentlyContinue
     exit 1
 }
 
 Write-Host "boot.wim найден по пути: $BootWimPath" -ForegroundColor Green
 
+# Dev Only
+# New-Item -ItemType Directory -Path tmp
+# $tempDir = Join-Path -Path $PSScriptRoot -ChildPath tmp
+# Write-Host $tempDir
 
 # Copy-Item -Path $BootWimPath -Destination $PSScriptRoot

@@ -1,3 +1,7 @@
 *.log
 *.wim
+*.esd
 *.iso
+tmp/
+mount/
+iso/
