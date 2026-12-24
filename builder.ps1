@@ -1,8 +1,7 @@
-﻿param (
+﻿#Requires -RunAsAdministrator
+param (
     [string]$IsoPath = (Join-Path $PSScriptRoot "win11.iso")
 )
-
-#Requires -RunAsAdministrator
 
 $DeploymentTools = "C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools"
 $oscdimgPath = Join-Path -Path $DeploymentTools -ChildPath "amd64\Oscdimg\oscdimg.exe"
@@ -30,7 +29,9 @@ if (-not (Get-Command "oscdimg" -ErrorAction SilentlyContinue)) {
        Write-Host "oscdimg найден в $oscdimgPath" -ForegroundColor Green
        $oscdimg = $oscdimgPath
     } else {
-        Write-Host "oscdimg не найден. Работа скрипта остановлена"
+        Write-Host "oscdimg не найден. Работа скрипта остановлена." -ForegroundColor Red
+        Write-Host "Установите официальный пакет Windows ADK от Microsoft, а также надстройку для Windows PE"
+        Write-Host "https://learn.microsoft.com/ru-ru/windows-hardware/get-started/adk-install"
         exit 1
     }
 } else {
@@ -53,13 +54,15 @@ foreach ($bootbin in $bootbinsFiles) {
     if (Test-Path -Path $BinPath) {
         Write-Host "$bootbin найден в $BinPath" -ForegroundColor Green
     } else {
-        Write-Host "$bootbin не найден. Работа скрипта остановлена" -ForegroundColor Red
+        Write-Host "$bootbin не найден. Работа скрипта остановлена." -ForegroundColor Red
+        Write-Host "Установите официальный пакет Windows ADK от Microsoft, а также надстройку для Windows PE"
+        Write-Host "https://learn.microsoft.com/ru-ru/windows-hardware/get-started/adk-install"
         exit 1
     }
 }
 
 Write-Host ""
-Write-Host "Монитрование образа и поиск boot.wim" -ForegroundColor White
+Write-Host "Монтирование образа и поиск boot.wim" -ForegroundColor White
 
 $FullIsoPath = (Resolve-Path -Path $IsoPath).Path
 $MountResult = Mount-DiskImage -ImagePath $FullIsoPath -PassThru -ErrorAction SilentlyContinue
